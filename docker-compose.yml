@@ -1,0 +1,134 @@
+services:
+  # ----------------------------------------------------------------------------
+  # Banco PostgreSQL exigido pela Evolution API v2
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:15-alpine
+    container_name: job_bot_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-evolution}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-evolution_secret_password}
+      POSTGRES_DB: ${POSTGRES_DB:-evolution_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-evolution} -d ${POSTGRES_DB:-evolution_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - job_bot_net
+
+  # ----------------------------------------------------------------------------
+  # Redis utilizado pela Evolution API v2 (cache/sessões Baileys)
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: job_bot_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-redis_secret_password}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_secret_password}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - job_bot_net
+
+  # ----------------------------------------------------------------------------
+  # Evolution API v2 — Gateway REST para WhatsApp
+  # ----------------------------------------------------------------------------
+  evolution-api:
+    image: evoapicloud/evolution-api:v2.3.8
+    container_name: job_bot_evolution_api
+    restart: unless-stopped
+    ports:
+      - "${EVOLUTION_PORT:-8080}:8080"
+    environment:
+      SERVER_URL: ${EVOLUTION_SERVER_URL:-http://localhost:8080}
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?Defina EVOLUTION_API_KEY no arquivo .env}
+      # Banco de dados PostgreSQL
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://${POSTGRES_USER:-evolution}:${POSTGRES_PASSWORD:-evolution_secret_password}@postgres:5432/${POSTGRES_DB:-evolution_db}
+      DATABASE_CONNECTION_CLIENT_NAME: evolution-api
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
+      DATABASE_SAVE_MESSAGE_UPDATE: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      # Cache Redis
+      CACHE_REDIS_ENABLED: "true"
+      CACHE_REDIS_URI: redis://:${REDIS_PASSWORD:-redis_secret_password}@redis:6379/0
+      CACHE_REDIS_PREFIX_KEY: evolution-api
+      CACHE_REDIS_SAVE_INSTANCES: "true"
+      # Webhook global para encaminhar respostas/comandos do usuário ao Job Alert Bot
+      WEBHOOK_GLOBAL_ENABLED: "true"
+      WEBHOOK_GLOBAL_URL: http://job-alert-bot:8000/webhook
+      WEBHOOK_GLOBAL_WEBHOOK_BY_EVENTS: "false"
+      WEBHOOK_EVENTS_MESSAGES_UPSERT: "true"
+      # Sessão WhatsApp Web / Baileys (corrige erro ao ler QR Code no iPhone)
+      CONFIG_SESSION_PHONE_CLIENT: ${CONFIG_SESSION_PHONE_CLIENT:-Job Alert Bot}
+      CONFIG_SESSION_PHONE_NAME: ${CONFIG_SESSION_PHONE_NAME:-Chrome}
+      CONFIG_SESSION_PHONE_VERSION: ${CONFIG_SESSION_PHONE_VERSION:-2.3000.1056918234}
+      # Logs e telemetria
+      LOG_LEVEL: ${EVOLUTION_LOG_LEVEL:-ERROR}
+      DEL_INSTANCE: "false"
+      TZ: ${TIMEZONE:-America/Sao_Paulo}
+    volumes:
+      - evolution_instances:/evolution/instances
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:8080/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - job_bot_net
+
+  # ----------------------------------------------------------------------------
+  # Bot Python Monitor de Vagas
+  # ----------------------------------------------------------------------------
+  job-alert-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: job_alert_bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Dentro da rede Docker o bot fala diretamente com o serviço evolution-api
+      EVOLUTION_API_URL: http://evolution-api:8080
+      WEBHOOK_ENABLED: "true"
+      WEBHOOK_HOST: 0.0.0.0
+      WEBHOOK_PORT: "8000"
+      WEBHOOK_PUBLIC_URL: http://job-alert-bot:8000/webhook
+      TZ: ${TIMEZONE:-America/Sao_Paulo}
+    expose:
+      - "8000"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    depends_on:
+      evolution-api:
+        condition: service_healthy
+    networks:
+      - job_bot_net
+
+volumes:
+  postgres_data:
+  redis_data:
+  evolution_instances:
+
+networks:
+  job_bot_net:
+    driver: bridge

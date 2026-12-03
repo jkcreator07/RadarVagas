@@ -1,0 +1,21 @@
+# Coleta estruturada de vagas (LinkedIn, Glassdoor, Indeed e Google Jobs)
+python-jobspy>=1.1.75,<2.0.0
+
+# Agendamento com suporte a intervalos e jitter
+APScheduler>=3.10.4,<4.0.0
+
+# Cliente HTTP para integração com a Evolution API
+httpx>=0.27.0,<1.0.0
+
+# Configuração e validação via variáveis de ambiente
+pydantic>=2.7.0,<3.0.0
+pydantic-settings>=2.3.0,<3.0.0
+
+# Logs estruturados com rotação e saída colorida
+loguru>=0.7.2,<1.0.0
+
+# Base IANA de fusos horários para ZoneInfo (portabilidade Windows/Linux slim)
+tzdata>=2024.1
+
+# Driver PostgreSQL opcional (para persistência na nuvem: Render + Neon/Supabase)
+psycopg[binary]>=3.2.0,<4.0.0
