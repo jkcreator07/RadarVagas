@@ -1,0 +1,22 @@
+# Segredos e variáveis locais (NUNCA envie para o GitHub!)
+.env
+
+# Ambientes virtuais e caches Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Bancos SQLite e logs locais (mantém apenas .gitkeep)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+logs/*.log
+logs/*.zip
+
+# Editores / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
