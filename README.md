@@ -1,4 +1,4 @@
-# 🤖 Job Alert Bot — Monitor Multi-Usuário de Vagas no WhatsApp
+# 🤖 RadarVagas — Monitor Multi-Usuário de Vagas no WhatsApp
 
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
